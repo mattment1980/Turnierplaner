@@ -702,6 +702,9 @@
       numField('Spielzeit (Minuten)', 'gameMinutes', t.config.gameMinutes, 1, 60) +
       numField('Takt pro Spielrunde (Minuten)', 'slotMinutes', t.config.slotMinutes, 1, 90) +
       '</div><p class="muted small">Takt = Spielzeit + Wechselzeit. Bei 4 Feldern laufen alle Spiele einer Runde gleichzeitig.</p>' +
+      '<label class="field check"><span>Punkte &amp; Tore aus Gruppenphase 1 in Gruppenphase 2 übernehmen</span><input type="checkbox" id="f-carryOver" data-carry="1"' +
+      (TL.carriesOver(t) ? ' checked' : '') + (t.koSeeds ? ' disabled' : '') + '></label>' +
+      '<p class="muted small">' + (t.koSeeds ? 'Die Finalrunde ist bereits festgelegt – zum Ändern erst die Festlegung aufheben.' : 'Ist der Haken gesetzt, starten die Teams in Phase 2 mit ihrer Bilanz aus Phase 1, und die Finalrunde wird aus dieser Gesamttabelle gebildet.') + '</p>' +
       '<h3 style="margin-top:14px">Startzeiten</h3><div class="form-grid">';
     TL.TIME_SLOTS.forEach(function (s) {
       h += '<label class="field">' + esc(s.label) + '<input type="time" id="f-time-' + s.key + '" data-time="' + s.key + '" value="' + esc(t.config.times[s.key] || '') + '"></label>';
@@ -754,7 +757,7 @@
       var p1done = TL.isPhaseComplete(t, 1);
       h += '<div class="banner info">Die Gruppen der Phase 2 werden aus den Tabellen der Phase 1 gemischt: ' +
         'Jede neue Gruppe bekommt einen Ersten, Zweiten, Dritten und Vierten – jeweils aus einer anderen alten Gruppe. ' +
-        'Punkte und Tore beginnen in Phase 2 wieder bei null.</div>';
+        (TL.carriesOver(t) ? 'Punkte und Tore aus Phase 1 werden in Phase 2 mitgenommen.' : 'Punkte und Tore beginnen in Phase 2 wieder bei null.') + '</div>';
       h += '<div class="btn-row" style="margin-bottom:14px"><button class="btn primary" data-action="lock-groups2"' + (p1done ? '' : ' disabled') + '>Gruppenphase 2 festlegen</button>' +
         (p1done ? '' : '<span class="muted small">Möglich, sobald alle 24 Spiele der Phase 1 eingetragen sind (' + TL.phaseProgress(t, 1).done + '/24).</span>') + '</div>';
       h += '<h2>' + (p1done ? 'Vorschau' : 'Vorläufige Vorschau (Stand jetzt)') + '</h2>' + renderGroupPreview(t, TL.computeGroups2(t));
@@ -776,7 +779,9 @@
     }
 
     h += '<h2>Tabellen</h2><div id="tables" class="tables-grid">' + renderTables(t, phase) + '</div>';
-    h += '<p class="muted small">Platzierung: ' + esc(TL.TIEBREAK_TEXT) + '. Wertung nur innerhalb dieser Gruppenphase.</p>';
+    h += '<p class="muted small">Platzierung: ' + esc(TL.TIEBREAK_TEXT) + '. ' + (phase === 2 && TL.carriesOver(t)
+      ? 'Punkte, Tore und Spiele aus Gruppenphase 1 sind mitgezählt; der direkte Vergleich zählt nur Spiele der Phase 2.'
+      : 'Wertung nur innerhalb dieser Gruppenphase.') + '</p>';
 
     h += '<h2>Spielplan</h2>';
     var games = TL.phaseGames(t, phase);
@@ -824,9 +829,10 @@
       var rows = TL.standings(t, phase, g);
       h += '<div class="card"><h3>Gruppe ' + (g + 1) + '</h3><table class="standings"><thead><tr>' +
         '<th class="l">#</th><th class="l">Team</th><th title="Spiele">Sp</th><th title="Siege-Unentschieden-Niederlagen">S-U-N</th><th>Tore</th><th title="Tordifferenz">TD</th><th>Pkt</th></tr></thead><tbody>';
-      var groupDone = rows.every(function (r) { return r.sp === 3; });
+      var groupDone = rows.every(function (r) { return r.sp - (r.carry ? r.carry.sp : 0) === 3; });
       rows.forEach(function (r, i) {
-        h += '<tr><td class="l">' + (i + 1) + '</td><td class="l team">' + teamHtml(t, r.team) +
+        var carryTip = r.carry ? ' title="davon aus Gruppenphase 1: ' + r.carry.pts + ' Pkt, ' + r.carry.gf + ':' + r.carry.ga + ' Tore"' : '';
+        h += '<tr' + carryTip + '><td class="l">' + (i + 1) + '</td><td class="l team">' + teamHtml(t, r.team) +
           (r.note && groupDone ? '<span class="note">(' + esc(r.note) + ')</span>' : '') + '</td><td>' + r.sp + '</td><td>' +
           r.s + '-' + r.u + '-' + r.n + '</td><td>' + r.gf + ':' + r.ga + '</td><td>' + (r.td > 0 ? '+' : '') + r.td +
           '</td><td class="pts">' + r.pts + '</td></tr>';
@@ -929,7 +935,7 @@
       '<dt>Teams</dt><dd>' + (isAndi(t) ? '16 (4 Gruppen à 4)' : isMulti(t) ? t.teams.length + '</dd><dt>Ablauf</dt><dd>' + esc(ME.structureText(t)) : t.teams.length + (fmt(t) === 'groups' ? ' (' + t.groups.map(function (g) { return g.length; }).join(' + ') + ')' : '') + (fmt(t) === 'league' && t.config.double ? ', Hin- und Rückrunde' : '')) + '</dd>' +
       '<dt>Spielfelder</dt><dd>' + (isMulti(t) ? esc(ME.locations(t).map(function (l) { return l.name + ': ' + l.fields; }).join(' · ')) : esc(t.config.fields)) + '</dd>' +
       '<dt>Spielzeit</dt><dd>' + esc(t.config.gameMinutes) + ' min</dd>' +
-      '<dt>Platzierung</dt><dd>' + esc(TL.TIEBREAK_TEXT) + (isAndi(t) ? ' (je Gruppenphase getrennt)' : '') + '</dd>' +
+      '<dt>Platzierung</dt><dd>' + esc(TL.TIEBREAK_TEXT) + (isAndi(t) ? (TL.carriesOver(t) ? ' (Phase 2 inkl. Punkte & Tore aus Phase 1)' : ' (je Gruppenphase getrennt)') : '') + '</dd>' +
       (!isAndi(t) && !isMulti(t) && GE.hasKo(t) ? '<dt>K.-o.-Runde</dt><dd>' + esc(planText(t)) + '</dd>' : '') +
       '</dl></div>';
     h += '<h2>Ablauf / Zeitplan</h2><div class="card"><dl class="info">';
@@ -1935,6 +1941,11 @@
       t.config.rounds[rk] = t.config.rounds[rk] || { date: '', start: '' };
       t.config.rounds[rk][el.dataset.rdate ? 'date' : 'start'] = el.value;
       save(t); return;
+    }
+    if (el.dataset.carry) {
+      if (t.koSeeds) { render(); return; }
+      t.config.carryOver = el.checked;
+      save(t); render(); return;
     }
     if (el.dataset.pen) {
       var r = t.results[el.dataset.pen];

@@ -6,8 +6,8 @@ Web-Tool für Jugend-Fußballturniere – Liga, WM-Format, Mehrstufig oder „An
 
 **Andi Spezial** (16 Teams, 4 Felder)
 1. Gruppenphase 1 – 4 Gruppen à 4, jeder gegen jeden.
-2. Gruppenphase 2 – neu gemischt: jede Gruppe bekommt einen Ersten, Zweiten, Dritten und Vierten aus verschiedenen alten Gruppen. Punkte und Tore beginnen wieder bei null.
-3. Finalrunde – Erste/Zweite über Kreuz ins Viertelfinale, alle Plätze 1–16 werden ausgespielt.
+2. Gruppenphase 2 – neu gemischt: jede Gruppe bekommt einen Ersten, Zweiten, Dritten und Vierten aus verschiedenen alten Gruppen. Punkte, Tore und Spiele aus Phase 1 werden mitgenommen (abschaltbar unter „Teams & Einstellungen“, dann beginnt Phase 2 bei null). Der direkte Vergleich zählt nur Spiele der Phase 2.
+3. Finalrunde – aus den Tabellen der Phase 2: Erste/Zweite über Kreuz ins Viertelfinale, alle Plätze 1–16 werden ausgespielt.
 
 **Liga** (2–32 Teams)
 - Eine Tabelle, jeder gegen jeden – optional mit Hin- und Rückrunde.
