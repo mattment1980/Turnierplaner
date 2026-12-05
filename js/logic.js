@@ -3,8 +3,9 @@
  * Format: 16 Teams, 4 Gruppen à 4, zwei Gruppenphasen, danach Finalrunde
  * mit Platzierungsspielen für alle Plätze 1–16.
  *
- * Wichtig: Punkte, Tore und Tordifferenz gelten immer nur innerhalb
- * der jeweiligen Gruppenphase.
+ * Wertung: Ist config.carryOver gesetzt (Standard bei neuen Turnieren),
+ * starten die Teams in Gruppenphase 2 mit Punkten, Toren und Spielen aus
+ * Gruppenphase 1. Ohne die Option beginnt Phase 2 wieder bei null.
  */
 (function (root) {
   'use strict';
@@ -85,6 +86,7 @@
       fields: 4,
       gameMinutes: 12,
       slotMinutes: 17,
+      carryOver: true, // Punkte & Tore aus Phase 1 in Phase 2 übernehmen
       times: { p1: '09:00', p2: '11:00', vf: '13:15', q: '13:30', hf: '13:50', pl: '14:05', f: '14:30', ceremony: '14:50' }
     };
   }
@@ -225,18 +227,49 @@
     return (b.pts - a.pts) || (b.td - a.td) || (b.gf - a.gf);
   }
 
-  // Tabelle einer Gruppe – nur Spiele dieser Phase und Gruppe.
+  function carriesOver(t) {
+    return !!(t.config && t.config.carryOver);
+  }
+
+  // Bilanz jedes Teams aus allen Spielen der Gruppenphase 1
+  function phase1Totals(t) {
+    var totals = {};
+    if (!t.groups1) return totals;
+    t.groups1.forEach(function (grp) { grp.forEach(function (id, i) { totals[id] = emptyRow(id, i); }); });
+    phaseGames(t, 1).forEach(function (game) {
+      var r = getResult(t, game.id);
+      if (!isPlayed(r) || !totals[game.home] || !totals[game.away]) return;
+      addGame(totals[game.home], r.h, r.a);
+      addGame(totals[game.away], r.a, r.h);
+    });
+    return totals;
+  }
+
+  // Tabelle einer Gruppe – Spiele dieser Phase und Gruppe; in Phase 2
+  // optional zuzüglich der Bilanz aus Phase 1 (row.carry).
   function standings(t, phase, g) {
     var groups = groupsOf(t, phase);
     if (!groups) return null;
     var games = phaseGames(t, phase).filter(function (x) { return x.group === g; });
-    return tableFromGames(t, groups[g], games);
+    var base = phase === 2 && carriesOver(t) ? phase1Totals(t) : null;
+    return tableFromGames(t, groups[g], games, base);
   }
 
-  // Allgemeine Tabelle: ids = Teams, games = Spiele mit id/home/away
-  function tableFromGames(t, ids, games) {
+  // Allgemeine Tabelle: ids = Teams, games = Spiele mit id/home/away,
+  // base (optional) = Startwerte je Team (z. B. aus einer Vorrunde).
+  // Der direkte Vergleich zählt nur die Spiele aus games.
+  function tableFromGames(t, ids, games, base) {
     var rows = {};
-    ids.forEach(function (id, i) { rows[id] = emptyRow(id, i); });
+    ids.forEach(function (id, i) {
+      var row = emptyRow(id, i);
+      var b = base && base[id];
+      if (b) {
+        ['sp', 's', 'u', 'n', 'gf', 'ga', 'pts'].forEach(function (k) { row[k] = b[k]; });
+        row.td = row.gf - row.ga;
+        row.carry = { sp: b.sp, gf: b.gf, ga: b.ga, pts: b.pts };
+      }
+      rows[id] = row;
+    });
     var played = [];
     games.forEach(function (game) {
       var r = getResult(t, game.id);
@@ -246,7 +279,8 @@
       addGame(rows[game.away], r.a, r.h);
     });
     var list = ids.map(function (id) { return rows[id]; });
-    if (played.length === 0) return list; // noch nichts gespielt: Reihenfolge der Auslosung
+    var hasBase = list.some(function (r) { return r.sp > 0; });
+    if (played.length === 0 && !hasBase) return list; // noch nichts gespielt: Reihenfolge der Auslosung
 
     list.sort(function (a, b) { return cmpBase(a, b) || (a.pos - b.pos); });
 
@@ -469,6 +503,7 @@
     isPlayed: isPlayed,
     phaseGames: phaseGames,
     standings: standings,
+    carriesOver: carriesOver,
     phaseProgress: phaseProgress,
     isPhaseComplete: isPhaseComplete,
     computeGroups2: computeGroups2,

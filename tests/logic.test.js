@@ -84,8 +84,9 @@ test('Direkter Vergleich bei kompletter Gleichheit', () => {
   assert.strictEqual(tab[0].note, 'direkter Vergleich');
 });
 
-test('Phase 2: neue Gruppen gemischt, Tore/Punkte nur innerhalb der Phase', () => {
+test('Phase 2: neue Gruppen gemischt, ohne Übernahme nur innerhalb der Phase', () => {
   const t = TL.createTournament();
+  t.config.carryOver = false;
   playAll(t, 1, () => ({ h: 9, a: 0 }));
   t.groups2 = TL.computeGroups2(t);
   // jede neue Gruppe enthält Teams aus 4 verschiedenen alten Gruppen
@@ -105,6 +106,45 @@ test('Phase 2: neue Gruppen gemischt, Tore/Punkte nur innerhalb der Phase', () =
       assert.strictEqual(r.sp, 3); assert.strictEqual(r.gf, 3); assert.strictEqual(r.pts, 3);
     });
   }
+});
+
+test('Phase 2: Punkte & Tore aus Phase 1 werden übernommen', () => {
+  const t = TL.createTournament();
+  assert.strictEqual(TL.carriesOver(t), true); // Standard bei neuen Turnieren
+  playAll(t, 1, () => ({ h: 2, a: 1 }));
+  const p1 = {};
+  for (let g = 0; g < 4; g++) TL.standings(t, 1, g).forEach(r => { p1[r.team] = r; });
+  t.groups2 = TL.computeGroups2(t);
+  // vor dem ersten Spiel der Phase 2: Bilanz aus Phase 1, sortiert nach Punkten
+  for (let g = 0; g < 4; g++) {
+    const rows = TL.standings(t, 2, g);
+    rows.forEach(r => {
+      assert.strictEqual(r.sp, 3);
+      assert.strictEqual(r.pts, p1[r.team].pts);
+      assert.strictEqual(r.gf, p1[r.team].gf);
+      assert.strictEqual(r.ga, p1[r.team].ga);
+      assert.strictEqual(r.carry.pts, p1[r.team].pts);
+    });
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].pts >= rows[i].pts);
+  }
+  // nach Phase 2 (alles 1:1): Phase-1-Bilanz + 3 Spiele, 3 Tore, 3 Punkte
+  playAll(t, 2, () => ({ h: 1, a: 1 }));
+  for (let g = 0; g < 4; g++) {
+    TL.standings(t, 2, g).forEach(r => {
+      assert.strictEqual(r.sp, 6);
+      assert.strictEqual(r.gf, p1[r.team].gf + 3);
+      assert.strictEqual(r.ga, p1[r.team].ga + 3);
+      assert.strictEqual(r.pts, p1[r.team].pts + 3);
+    });
+  }
+  // Phase-1-Tabelle bleibt unverändert
+  assert.strictEqual(TL.standings(t, 1, 0)[0].sp, 3);
+  // Finalrunde folgt der Gesamttabelle: Gruppenerster = Erster aus Phase 1
+  const seeds = TL.computeKoSeeds(t);
+  seeds.forEach(s => assert.strictEqual(p1[s[0]].pts, Math.max(...s.map(id => p1[id].pts))));
+  // abschaltbar
+  t.config.carryOver = false;
+  TL.standings(t, 2, 0).forEach(r => { assert.strictEqual(r.sp, 3); assert.strictEqual(r.pts, 3); assert.strictEqual(r.carry, undefined); });
 });
 
 test('Finalrunde: Paarungen und Endstand 1–16', () => {
